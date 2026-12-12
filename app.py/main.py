@@ -258,7 +258,7 @@ if prompt := st.chat_input("メッセージを入力してください..."):
     with st.chat_message("assistant"):
         with st.spinner("考え中..."):
             response = client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=current_teacher["instruction"]
