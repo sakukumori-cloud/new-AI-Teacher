@@ -4,14 +4,14 @@ from google.genai import types
 
 st.set_page_config(page_title="AI sensei", page_icon="🎓", layout="centered")
 
-# 12種類の先生の設定（名前・最初の挨拶文・カスタム指示）
+# 先生の設定（名前・最初の挨拶文・カスタム指示）
 TEACHERS = {
     "bankai_jhs": {
         "name": "挽回先生（小中学生担当）",
         "greeting": (
             "こんにちは！挽回先生だよ✨ 分からない問題、一緒に解決しよう！\n\n"
-            "＋をクリックして、分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
-            "あるいは手入力で送って下さい。（＊マイクをクリックして問題内容を話してもらってもＯＫ！）\n\n"
+            "上の「問題の画像を送る」から分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
+            "あるいは手入力で送って下さい。\n\n"
             "⬇️ 最初に何を質問したいか迷ったら、この中から番号を教えてね！\n\n"
             "■ 問題の意味を知りたいとき\n"
             "- 1-1：まず、この問題が何を言っているのか、小学生でもわかる言葉で優しく説明して\n"
@@ -36,8 +36,8 @@ TEACHERS = {
         "name": "挽回先生（小中学生版）",
         "greeting": (
             "こんにちは！挽回先生（小中学生版）だよ✨ 分からない問題、一緒に解決しよう！\n\n"
-            "＋をクリックして、分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
-            "あるいは手入力で送って下さい。（＊マイクをクリックして問題内容を話してもらってもＯＫ！）\n\n"
+            "上の「問題の画像を送る」から分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
+            "あるいは手入力で送って下さい。\n\n"
             "⬇️ 最初に何を質問したいか迷ったら、この中から番号を教えてね！\n\n"
             "■ 問題の意味を知りたいとき\n"
             "- 1-1：まず、この問題が何を言っているのか、小学生でもわかる言葉で優しく説明して\n"
@@ -62,9 +62,9 @@ TEACHERS = {
         "name": "挽回先生（高校生版）",
         "greeting": (
             "こんにちは！挽回先生（高校生版）だ。 定期テストや受験に向けて、分からない問題を一緒にクリアしていこう！\n\n"
-            "「＋」をクリックして、分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
+            "上の「問題の画像を送る」から分からない問題の写真を送るか、下の入力欄に問題をそのままコピペ、"
             "あるいは手入力で送って下さい。\n\n"
-            "⬇️ 最初に何を質問したいか、この中から番号を教えてね！\n\n"
+            "⬇️ 最初に何を質問したいか迷ったら、この中から番号を教えてね！\n\n"
             "■ 問題の解釈・アプローチを知りたいとき\n"
             "- 1-1：この問題のテーマ・単元における「着眼点（最初に何をすべきか）」を教えて\n"
             "- 1-2：問題文の条件や定義の意味を、数理的にわかりやすく整理して\n"
@@ -91,7 +91,7 @@ TEACHERS = {
             "まずは、今回解いてみたい問題（問題番号や単元名など）と問題文・内容を教えていただけますか？\n\n"
             "それと、解説の進め方についてもご希望があればぜひ教えてください。解説を進めていいですか？"
             "それともこのように教えてもらいたい、という要望がありますか？（たとえば「ヒントを出しながら少しずつ考えていきたい」"
-            "「途中式を丁寧に確認してほしい」「まずは全体の流れを知りたい」など、どんな形でも大歓迎です！）\n\n"
+            "「途中式を丁寧に確認してほしい」「まずは全体の流れを知りたい」など、どんな形でも大歓迎！）\n\n"
             "気軽に送ってくださいね。待っています！"
         ),
         "instruction": (
@@ -234,12 +234,33 @@ st.title(current_teacher["name"])
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+        if msg.get("image_bytes"):
+            st.image(msg["image_bytes"], use_container_width=True)
+        if msg.get("content"):
+            st.markdown(msg["content"])
+
+# 画像アップロード欄
+uploaded_file = st.file_uploader(
+    "問題の画像を送る（任意・JPG / PNG / WEBP）",
+    type=["png", "jpg", "jpeg", "webp"],
+    key=f"uploader_{teacher_key}",
+)
 
 # ユーザー入力時の処理
 if prompt := st.chat_input("メッセージを入力してください..."):
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    img_bytes = uploaded_file.getvalue() if uploaded_file is not None else None
+    img_mime = uploaded_file.type if uploaded_file is not None else None
+
+    user_msg = {"role": "user", "content": prompt}
+    if img_bytes:
+        user_msg["image_bytes"] = img_bytes
+        user_msg["image_mime"] = img_mime
+
+    st.session_state.messages.append(user_msg)
+
     with st.chat_message("user"):
+        if img_bytes:
+            st.image(img_bytes, use_container_width=True)
         st.markdown(prompt)
 
     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
@@ -248,12 +269,15 @@ if prompt := st.chat_input("メッセージを入力してください..."):
     contents = []
     for m in st.session_state.messages:
         role = "user" if m["role"] == "user" else "model"
-        contents.append(
-            types.Content(
-                role=role,
-                parts=[types.Part.from_text(text=m["content"])],
+        parts = []
+        if m.get("image_bytes") and m.get("image_mime"):
+            parts.append(
+                types.Part.from_bytes(data=m["image_bytes"], mime_type=m["image_mime"])
             )
-        )
+        if m.get("content"):
+            parts.append(types.Part.from_text(text=m["content"]))
+        if parts:
+            contents.append(types.Content(role=role, parts=parts))
 
     with st.chat_message("assistant"):
         with st.spinner("考え中..."):
