@@ -234,33 +234,42 @@ st.title(current_teacher["name"])
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
-        if msg.get("image_bytes"):
-            st.image(msg["image_bytes"], use_container_width=True)
+        if msg.get("file_bytes") and msg.get("file_mime") == "application/pdf":
+            st.info(f"添付PDF: {msg.get('file_name', 'document.pdf')}")
+        elif msg.get("file_bytes"):
+            st.image(msg["file_bytes"], use_container_width=True)
         if msg.get("content"):
             st.markdown(msg["content"])
 
-# 画像アップロード欄
+# 画像・PDFアップロード欄
 uploaded_file = st.file_uploader(
-    "問題の画像を送る（任意・JPG / PNG / WEBP）",
-    type=["png", "jpg", "jpeg", "webp"],
+    "問題や資料の画像・PDFを送る（任意・JPG / PNG / WEBP / PDF）",
+    type=["png", "jpg", "jpeg", "webp", "pdf"],
     key=f"uploader_{teacher_key}",
 )
 
 # ユーザー入力時の処理
 if prompt := st.chat_input("メッセージを入力してください..."):
-    img_bytes = uploaded_file.getvalue() if uploaded_file is not None else None
-    img_mime = uploaded_file.type if uploaded_file is not None else None
+    file_bytes = uploaded_file.getvalue() if uploaded_file is not None else None
+    file_mime = uploaded_file.type if uploaded_file is not None else None
+    file_name = uploaded_file.name if uploaded_file is not None else None
+
+    if file_name and file_name.lower().endswith(".pdf"):
+        file_mime = "application/pdf"
 
     user_msg = {"role": "user", "content": prompt}
-    if img_bytes:
-        user_msg["image_bytes"] = img_bytes
-        user_msg["image_mime"] = img_mime
+    if file_bytes and file_mime:
+        user_msg["file_bytes"] = file_bytes
+        user_msg["file_mime"] = file_mime
+        user_msg["file_name"] = file_name
 
     st.session_state.messages.append(user_msg)
 
     with st.chat_message("user"):
-        if img_bytes:
-            st.image(img_bytes, use_container_width=True)
+        if file_bytes and file_mime == "application/pdf":
+            st.info(f"添付PDF: {file_name or 'document.pdf'}")
+        elif file_bytes:
+            st.image(file_bytes, use_container_width=True)
         st.markdown(prompt)
 
     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
@@ -270,9 +279,9 @@ if prompt := st.chat_input("メッセージを入力してください..."):
     for m in st.session_state.messages:
         role = "user" if m["role"] == "user" else "model"
         parts = []
-        if m.get("image_bytes") and m.get("image_mime"):
+        if m.get("file_bytes") and m.get("file_mime"):
             parts.append(
-                types.Part.from_bytes(data=m["image_bytes"], mime_type=m["image_mime"])
+                types.Part.from_bytes(data=m["file_bytes"], mime_type=m["file_mime"])
             )
         if m.get("content"):
             parts.append(types.Part.from_text(text=m["content"]))
